@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chitubox-cli"
+version = "0.1.0"
+description = "Command-line control for CHITUBOX on Windows: resin profiles, UI Automation, log-verified actions, printer-safety guard. Built for AI agents."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = [
+  "pywinauto>=0.6.8,<0.7; sys_platform == 'win32'",
+  "psutil>=5; sys_platform == 'win32'",
+  "Pillow>=9; sys_platform == 'win32'",
+  "pywin32; sys_platform == 'win32'",
+]
+
+[project.urls]
+Homepage = "https://github.com/Stayready83/chitubox-cli"
+
+[project.scripts]
+chitubox-cli = "cli_anything.chitubox.cli:main"
+cli-anything-chitubox = "cli_anything.chitubox.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["cli_anything*"]
+
+[tool.setuptools.package-data]
+"cli_anything.chitubox" = ["safety.json"]

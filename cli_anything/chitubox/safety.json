@@ -1,0 +1,16 @@
+{
+  "_comment": "Regexes matched against an element's text before any click. machine_patterns = anything that reaches a physical printer (needs --allow-machine + owner OK). account_patterns = account/subscription changes (needs --allow-account).",
+  "machine_patterns": [
+    "^\\s*(print|start|print now|start print(ing)?|send|upload|send to printer)\\s*$",
+    "send (file )?to (the )?(printer|device|machine)",
+    "network (print|send)",
+    "start print",
+    "upload (to|and print)",
+    "chitu ?manager",
+    "remote print",
+    "connect (to )?printer"
+  ],
+  "account_patterns": [
+    "log ?out", "sign ?out", "delete (account|cloud)", "unsubscribe", "subscribe", "purchase", "buy", "pay", "upgrade"
+  ]
+}
