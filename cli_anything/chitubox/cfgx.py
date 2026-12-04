@@ -297,3 +297,89 @@ def delete_slice(d: dict, index: int) -> str:
     elif cur > index:
         mat["current_slice"] = cur - 1
     return name
+
+
+# --------------------------------------------------------------------------- support presets
+# d["support"] = [ {name, support_profile_id, top_support{..}, middle_support{..}, bottom_support{..},
+#                   raft_support{..}, support_general_para{..}} ]; active index = d["current_support"]
+# (mirrored in material.current_support).
+SUPPORT_SECTIONS = ("top_support", "middle_support", "bottom_support", "raft_support", "support_general_para")
+
+SUPPORT_ALIASES = {
+    "tip-diameter": "top_support.supporttouchtipdiameter",      # contact point on the model
+    "tip-depth": "top_support.supporttiptouchdepth",             # how far the tip sinks into the model
+    "tip-upper": "top_support.supporttipupdiameter",
+    "tip-lower": "top_support.supporttipdowndiameter",
+    "tip-length": "top_support.supporttiplength",
+    "column": "middle_support.supportmiddlediameter",
+    "column-bottom": "middle_support.supportmiddlediameter2",
+    "small-pillar": "middle_support.supportmiddlesmallpillardiameter",
+    "small-pillar-tip": "middle_support.supportmiddlesmallpillartouchdiameter",
+    "density": "support_general_para.supportdensity",
+    "angle": "support_general_para.autosupportangle",
+    "lift": "support_general_para.zliftheightinsupportmode",
+    "brace": "support_general_para.supportcrossdiameter",
+    "base-diameter": "bottom_support.supportbottomdiameter",
+}
+
+
+def find_support(d: dict, query=None) -> tuple[int, dict]:
+    sup = d["support"]
+    if query is None or query == "active":
+        i = d.get("current_support", 0)
+        return i, sup[i]
+    if str(query).isdigit():
+        return int(query), sup[int(query)]
+    for i, s in enumerate(sup):
+        if s["name"].lower() == str(query).lower():
+            return i, s
+    hits = [(i, s) for i, s in enumerate(sup) if str(query).lower() in s["name"].lower()]
+    if len(hits) == 1:
+        return hits[0]
+    raise LookupError(f"No single support preset matches '{query}': {[s['name'] for s in sup]}")
+
+
+def support_rows(preset: dict, all_keys: bool = False) -> list[dict]:
+    wanted = None if all_keys else set(SUPPORT_ALIASES.values())
+    rows = []
+    for sec in SUPPORT_SECTIONS:
+        for k, node in preset.get(sec, {}).items():
+            full = f"{sec}.{k}"
+            if wanted is not None and full not in wanted:
+                continue
+            if isinstance(node, dict) and "currentvalue" in node:
+                v = node["currentvalue"]
+                rows.append(dict(key=full, value=round(v, 3) if isinstance(v, float) else v,
+                                 alias=next((a for a, f in SUPPORT_ALIASES.items() if f == full), None)))
+    return rows
+
+
+def apply_support(preset: dict, assignments: dict) -> list[dict]:
+    changes = []
+    for key, raw in assignments.items():
+        full = SUPPORT_ALIASES.get(key, key)
+        sec, k = full.split(".", 1)
+        node = preset.get(sec, {}).get(k)
+        if not isinstance(node, dict) or "currentvalue" not in node:
+            raise KeyError(f"Unknown support setting '{key}'. Aliases: {', '.join(SUPPORT_ALIASES)}")
+        new = coerce(node, raw)
+        changes.append(dict(key=full, old=node["currentvalue"], new=new))
+        node["currentvalue"] = new
+    return changes
+
+
+def duplicate_support(d: dict, src: int, name: str) -> int:
+    sup = d["support"]
+    if any(s["name"] == name for s in sup):
+        raise ValueError(f"A support preset named '{name}' already exists")
+    clone = copy.deepcopy(sup[src])
+    clone["name"] = name
+    clone["id"] = ""
+    clone["support_profile_id"] = max(int(s.get("support_profile_id") or 0) for s in sup) + 1
+    sup.append(clone)
+    return len(sup) - 1
+
+
+def set_active_support(d: dict, index: int):
+    d["current_support"] = index
+    _material(d)["current_support"] = index

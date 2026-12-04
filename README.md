@@ -29,6 +29,7 @@ chitubox-cli quit
 chitubox-cli profiles --grep 0.05
 chitubox-cli profile-set --profile "0.05-A01" exposure=2.4 bottom-layers=6 --activate
 chitubox-cli profile-copy "0.05-A01" "A01 test 2.8s" --set exposure=2.8
+chitubox-cli support-copy Light "Easy Remove" --activate --set tip-diameter=0.3 tip-depth=0.15 column=0.7 density=60
 
 # 2. job: one call; launches CHITUBOX if needed, skips login, ~1 min
 chitubox-cli job D:/models/part.stl --orient --supports --out D:/out/part.ctb
@@ -48,6 +49,7 @@ chitubox-cli run "clear;;open D:/models/part.stl;;tool orient;;tool auto-support
 | `profile-set KEY=VALUE... [--profile] [--activate] [--dry-run]` | validated write, `.bak` kept. Keys: aliases (`aliases`) or `section.key` |
 | `profile-copy SRC NAME [--set K=V...]`, `profile-activate`, `profile-delete --yes`, `profile-diff A B`, `profile-export` | profile management |
 | `job MODEL --out X.ctb [--orient --supports --hollow --size --scale --rotate]` | whole pipeline in one call |
+| `supports`, `support-info [--preset]`, `support-set K=V... [--preset] [--activate]`, `support-copy SRC NAME --set K=V...`, `support-activate` | support presets (tip-diameter, tip-depth, column, small-pillar, density, angle, brace...). See `aliases` |
 | `status`, `launch`, `ready`, `quit --save no\|yes` | app lifecycle. `ready` skips login, cancels update prompts, leaves the home page |
 | `scene` | models on the plate (saves a temp project and reads it; count is exact) |
 | `clear`, `new` | empty the plate / new project |
@@ -76,7 +78,7 @@ chitubox-cli run "clear;;open D:/models/part.stl;;tool orient;;tool auto-support
 ## Limits
 
 - CHITUBOX rewrites every `.cfgx` when it exits, so profile commands refuse to run while it is open (`--force` overrides).
-- Support/hollow panel parameters come from the profile; changing them in the panel isn't automated.
+- Hollow panel parameters aren't automated yet; support presets are (`support-*`).
 - Drill holes needs clicks on the model; it's manual.
 - Input safety: keys and clicks are sent only when CHITUBOX is the foreground window, and a click is refused if another window covers that point.
 

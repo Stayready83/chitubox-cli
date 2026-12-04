@@ -168,8 +168,61 @@ def cmd_profile_export(a):
     return dict(exported=s["name"], path=a.out)
 
 
+def cmd_supports(a):
+    path = cfgx.find_printer(a.printer)
+    d = cfgx.load(path)
+    cur = d.get("current_support", 0)
+    out = []
+    for i, sp in enumerate(d["support"]):
+        r = {x["alias"]: x["value"] for x in cfgx.support_rows(sp)}
+        out.append(dict(index=i, name=sp["name"], active=(i == cur), **r))
+    return dict(printer=cfgx.printer_summary(path, d)["machine"], presets=out)
+
+
+def cmd_support_info(a):
+    path = cfgx.find_printer(a.printer)
+    d = cfgx.load(path)
+    i, sp = cfgx.find_support(d, a.preset)
+    return dict(preset=sp["name"], index=i, settings=cfgx.support_rows(sp, all_keys=a.all))
+
+
+def cmd_support_set(a):
+    require_closed(a.force)
+    path = cfgx.find_printer(a.printer)
+    d = cfgx.load(path)
+    i, sp = cfgx.find_support(d, a.preset)
+    ch = cfgx.apply_support(sp, parse_assign(a.assign))
+    if a.activate:
+        cfgx.set_active_support(d, i)
+    bak = cfgx.save(path, d)
+    return dict(preset=sp["name"], changes=ch, active=a.activate, backup=str(bak))
+
+
+def cmd_support_copy(a):
+    require_closed(a.force)
+    path = cfgx.find_printer(a.printer)
+    d = cfgx.load(path)
+    i, sp = cfgx.find_support(d, a.source)
+    j = cfgx.duplicate_support(d, i, a.name)
+    ch = cfgx.apply_support(d["support"][j], parse_assign(a.set))
+    if a.activate:
+        cfgx.set_active_support(d, j)
+    bak = cfgx.save(path, d)
+    return dict(created=a.name, index=j, from_preset=sp["name"], changes=ch, active=a.activate, backup=str(bak))
+
+
+def cmd_support_activate(a):
+    require_closed(a.force)
+    path = cfgx.find_printer(a.printer)
+    d = cfgx.load(path)
+    i, sp = cfgx.find_support(d, a.preset)
+    cfgx.set_active_support(d, i)
+    bak = cfgx.save(path, d)
+    return dict(active=sp["name"], index=i, backup=str(bak))
+
+
 def cmd_aliases(a):
-    return dict(aliases=cfgx.ALIASES)
+    return dict(profile=cfgx.ALIASES, support=cfgx.SUPPORT_ALIASES)
 
 
 # --------------------------------------------------------------------------- app / GUI commands
@@ -705,6 +758,23 @@ def build_parser():
     printer_arg(s); s.add_argument("a"); s.add_argument("b"); s.set_defaults(fn=cmd_profile_diff)
     s = c.add_parser("profile-export", help="Write one profile's raw JSON to a file")
     printer_arg(s); s.add_argument("out"); s.add_argument("--profile"); s.set_defaults(fn=cmd_profile_export)
+    s = c.add_parser("supports", help="Support presets (Light/Middle/Heavy/...) with key sizes; shows the active one")
+    printer_arg(s); s.set_defaults(fn=cmd_supports)
+    s = c.add_parser("support-info", help="Settings of a support preset (default: active)")
+    printer_arg(s); s.add_argument("--preset"); s.add_argument("--all", action="store_true")
+    s.set_defaults(fn=cmd_support_info)
+    s = c.add_parser("support-set", help="Change support preset values: tip-diameter=0.3 column=0.7 ...")
+    printer_arg(s); s.add_argument("--preset"); s.add_argument("assign", nargs="+")
+    s.add_argument("--activate", action="store_true"); s.add_argument("--force", action="store_true")
+    s.set_defaults(fn=cmd_support_set)
+    s = c.add_parser("support-copy", help="Duplicate a support preset under a new name with changes")
+    printer_arg(s); s.add_argument("source"); s.add_argument("name")
+    s.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
+    s.add_argument("--activate", action="store_true"); s.add_argument("--force", action="store_true")
+    s.set_defaults(fn=cmd_support_copy)
+    s = c.add_parser("support-activate", help="Make a support preset the active one")
+    printer_arg(s); s.add_argument("preset"); s.add_argument("--force", action="store_true")
+    s.set_defaults(fn=cmd_support_activate)
     s = c.add_parser("aliases", help="Friendly setting names usable in profile-set")
     s.set_defaults(fn=cmd_aliases)
 
