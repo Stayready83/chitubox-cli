@@ -17,9 +17,20 @@ Not exposed to UIA: the left panel (printer/resin dropdowns, estimates, object l
 
 ```bash
 winget install PTRTECH.UVtools        # optional: reads encrypted .ctb results (slice-info / slice-issues)
-python -m venv .venv && .venv/Scripts/pip install -e .
+pip install git+https://github.com/Stayready83/chitubox-cli.git
 chitubox-cli --help
 ```
+
+## Update
+
+Every tested improvement is pushed here and listed in [CHANGELOG.md](CHANGELOG.md).
+
+```bash
+chitubox-cli version --check   # installed vs latest release
+chitubox-cli self-update       # git pull (clone) or pip upgrade (pip install)
+```
+
+Your CHITUBOX profiles and support presets live in CHITUBOX's own folder, so updating or reinstalling the CLI never touches them.
 
 ## Typical agent workflow
 

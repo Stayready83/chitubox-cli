@@ -221,6 +221,45 @@ def cmd_support_activate(a):
     return dict(active=sp["name"], index=i, backup=str(bak))
 
 
+def cmd_version(a):
+    """Installed version; with --check, compare against the latest GitHub release."""
+    from . import __version__, REPO
+    res = dict(version=__version__, repo=f"https://github.com/{REPO}")
+    if a.check:
+        import urllib.request
+        try:
+            req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+                                         headers={"User-Agent": "chitubox-cli"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                latest = json.load(r)["tag_name"].lstrip("v")
+            res.update(latest=latest, update_available=_vtuple(latest) > _vtuple(__version__))
+        except Exception as e:
+            res["check_error"] = f"{type(e).__name__}: {e}"
+    return res
+
+
+def _vtuple(v):
+    return tuple(int(x) for x in v.split(".") if x.isdigit())
+
+
+def cmd_self_update(a):
+    """Update to the latest code: `git pull` for a git checkout (editable install), otherwise
+    pip install --upgrade from GitHub."""
+    import subprocess
+    from . import REPO
+    root = Path(__file__).resolve().parents[2]
+    if (root / ".git").exists():
+        r = subprocess.run(["git", "-C", str(root), "pull", "--ff-only"], capture_output=True, text=True)
+        how = "git pull"
+    else:
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade",
+                            f"git+https://github.com/{REPO}.git"], capture_output=True, text=True)
+        how = "pip install --upgrade"
+    if r.returncode != 0:
+        raise RuntimeError(f"{how} failed: {(r.stderr or r.stdout).strip()[-500:]}")
+    return dict(method=how, output=(r.stdout or "").strip()[-500:])
+
+
 def cmd_aliases(a):
     return dict(profile=cfgx.ALIASES, support=cfgx.SUPPORT_ALIASES)
 
@@ -775,6 +814,10 @@ def build_parser():
     s = c.add_parser("support-activate", help="Make a support preset the active one")
     printer_arg(s); s.add_argument("preset"); s.add_argument("--force", action="store_true")
     s.set_defaults(fn=cmd_support_activate)
+    s = c.add_parser("version", help="Installed version (--check compares with the latest GitHub release)")
+    s.add_argument("--check", action="store_true"); s.set_defaults(fn=cmd_version)
+    s = c.add_parser("self-update", help="Get the latest Chitubox CLI (git pull or pip upgrade from GitHub)")
+    s.set_defaults(fn=cmd_self_update)
     s = c.add_parser("aliases", help="Friendly setting names usable in profile-set")
     s.set_defaults(fn=cmd_aliases)
 
